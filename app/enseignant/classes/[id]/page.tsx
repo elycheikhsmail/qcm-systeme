@@ -19,6 +19,7 @@ type Classe = {
   niveau: string;
   filiere: string | null;
   annee_scolaire: string;
+  is_active: boolean;
   etablissement_nom: string | null;
   eleves: Eleve[];
 };
@@ -47,6 +48,7 @@ export default function ClasseDetailPage({
   const [magicLink, setMagicLink] = useState<MagicLinkResult | null>(null);
   const [mlLoading, setMlLoading] = useState(false);
   const [mlCopied, setMlCopied] = useState(false);
+  const [togglingActive, setTogglingActive] = useState(false);
 
   useEffect(() => {
     fetchClasse();
@@ -109,6 +111,28 @@ export default function ClasseDetailPage({
     if (data.ok) setMagicLink(data.data);
   }
 
+  async function handleToggleActive() {
+    if (!classe) return;
+    const next = !classe.is_active;
+    const confirmMsg = next
+      ? "Réactiver cette classe ? Elle réapparaîtra dans les listes de sélection."
+      : "Désactiver cette classe ? Elle sera masquée des listes (création de tests, etc.) mais conservée en base.";
+    if (!confirm(confirmMsg)) return;
+    setTogglingActive(true);
+    const res = await fetch(`/api/classes/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active: next }),
+    });
+    setTogglingActive(false);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      alert(data.error ?? "Erreur lors de la mise à jour");
+      return;
+    }
+    setClasse({ ...classe, is_active: next });
+  }
+
   async function copyMagicLink() {
     if (!magicLink) return;
     const fullUrl = `${window.location.origin}${magicLink.url}`;
@@ -137,19 +161,39 @@ export default function ClasseDetailPage({
             <Link href="/enseignant/classes" className="text-sm text-blue-600 hover:underline">
               ← Mes classes
             </Link>
-            <h1 className="text-lg font-bold text-gray-900 mt-1">{classe.nom}</h1>
+            <div className="flex items-center gap-2 mt-1">
+              <h1 className="text-lg font-bold text-gray-900">{classe.nom}</h1>
+              {classe.is_active ? (
+                <span className="text-xs bg-green-100 text-green-700 rounded-full px-2 py-0.5">Active</span>
+              ) : (
+                <span className="text-xs bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inactive</span>
+              )}
+            </div>
             <p className="text-sm text-gray-500">
               {classe.niveau}{classe.filiere ? ` — ${classe.filiere}` : ""} · {classe.annee_scolaire}
               {classe.etablissement_nom ? ` · ${classe.etablissement_nom}` : ""}
             </p>
           </div>
-          <button
-            onClick={handleGenerateMagicLink}
-            disabled={mlLoading}
-            className="text-sm bg-emerald-600 text-white rounded-lg px-4 py-2 hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-          >
-            {mlLoading ? "Génération…" : "🔗 Magic link"}
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handleToggleActive}
+              disabled={togglingActive}
+              className={`text-sm rounded-lg px-3 py-2 border transition-colors disabled:opacity-50 ${
+                classe.is_active
+                  ? "border-orange-300 text-orange-700 hover:bg-orange-50"
+                  : "border-green-300 text-green-700 hover:bg-green-50"
+              }`}
+            >
+              {togglingActive ? "…" : classe.is_active ? "Désactiver" : "Activer"}
+            </button>
+            <button
+              onClick={handleGenerateMagicLink}
+              disabled={mlLoading}
+              className="text-sm bg-emerald-600 text-white rounded-lg px-4 py-2 hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+            >
+              {mlLoading ? "Génération…" : "🔗 Magic link"}
+            </button>
+          </div>
         </div>
       </header>
 

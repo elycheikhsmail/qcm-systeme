@@ -91,6 +91,7 @@ CREATE TABLE IF NOT EXISTS classes (
   filiere          TEXT,
   nom              TEXT NOT NULL,
   annee_scolaire   TEXT NOT NULL DEFAULT '2025-2026',
+  is_active        BOOLEAN NOT NULL DEFAULT TRUE,
   created_by       INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (nom, annee_scolaire, created_by)
@@ -218,6 +219,8 @@ CREATE INDEX IF NOT EXISTS idx_sessions_submitted  ON sessions(submitted_at) WHE
 
 CREATE INDEX IF NOT EXISTS idx_answers_session     ON answers(session_id);
 CREATE INDEX IF NOT EXISTS idx_answers_question    ON answers(question_id);
+
+CREATE INDEX IF NOT EXISTS idx_classes_is_active   ON classes(is_active);
 
 CREATE INDEX IF NOT EXISTS idx_magic_links_token   ON magic_links(token);
 CREATE INDEX IF NOT EXISTS idx_test_assignments    ON test_assignments(test_id, target_type, target_id);

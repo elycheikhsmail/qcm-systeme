@@ -11,6 +11,7 @@ type Classe = {
   niveau: string;
   filiere: string | null;
   annee_scolaire: string;
+  is_active: boolean;
   etablissement_nom: string | null;
   nb_eleves: number;
   nb_pending: number;
@@ -27,6 +28,7 @@ export default function EnseignantClassesPage() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState("");
   const [testClasse, setTestClasse] = useState<Classe | null>(null);
+  const [showInactive, setShowInactive] = useState(false);
 
   // Form state
   const [nom, setNom] = useState("");
@@ -38,11 +40,12 @@ export default function EnseignantClassesPage() {
   useEffect(() => {
     fetchClasses();
     fetchEtablissements();
-  }, []);
+  }, [showInactive]);
 
   async function fetchClasses() {
     setLoading(true);
-    const res = await fetch("/api/classes");
+    const url = showInactive ? "/api/classes?include_inactive=1" : "/api/classes";
+    const res = await fetch(url);
     if (res.status === 401) { router.push("/login"); return; }
     if (res.status === 403) { router.push("/dashboard"); return; }
     const data = await res.json();
@@ -91,6 +94,14 @@ export default function EnseignantClassesPage() {
             <p className="text-sm text-gray-500">Espace enseignant</p>
           </div>
           <div className="flex items-center gap-3">
+            <label className="text-xs text-gray-600 flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showInactive}
+                onChange={(e) => setShowInactive(e.target.checked)}
+              />
+              Inclure inactives
+            </label>
             <a
               href="/enseignant/tests"
               className="text-sm text-gray-600 border border-gray-200 rounded-lg px-3 py-2 hover:bg-gray-50"
@@ -207,12 +218,21 @@ export default function EnseignantClassesPage() {
             {classes.map((c) => (
               <div
                 key={c.id}
-                className="bg-white rounded-xl border border-gray-200 p-5 hover:border-blue-300 hover:shadow-sm transition-all"
+                className={`bg-white rounded-xl border p-5 transition-all ${
+                  c.is_active
+                    ? "border-gray-200 hover:border-blue-300 hover:shadow-sm"
+                    : "border-gray-200 opacity-60"
+                }`}
               >
                 <Link href={`/enseignant/classes/${c.id}`} className="block">
                   <div className="flex items-start justify-between">
                     <div>
-                      <h3 className="font-semibold text-gray-900">{c.nom}</h3>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-gray-900">{c.nom}</h3>
+                        {!c.is_active && (
+                          <span className="text-xs bg-gray-200 text-gray-600 rounded-full px-2 py-0.5">Inactive</span>
+                        )}
+                      </div>
                       <p className="text-sm text-gray-500 mt-0.5">
                         {c.niveau}{c.filiere ? ` — ${c.filiere}` : ""} · {c.annee_scolaire}
                       </p>
@@ -230,15 +250,17 @@ export default function EnseignantClassesPage() {
                     </div>
                   </div>
                 </Link>
-                <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() => setTestClasse(c)}
-                    className="text-sm bg-emerald-600 text-white rounded-lg px-3 py-1.5 hover:bg-emerald-700 transition-colors"
-                  >
-                    + Créer un test
-                  </button>
-                </div>
+                {c.is_active && (
+                  <div className="mt-4 pt-3 border-t border-gray-100 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setTestClasse(c)}
+                      className="text-sm bg-emerald-600 text-white rounded-lg px-3 py-1.5 hover:bg-emerald-700 transition-colors"
+                    >
+                      + Créer un test
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
