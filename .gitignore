@@ -1,0 +1,36 @@
+node_modules/
+.next/
+out/
+build/
+.claude/
+
+# Env
+.env
+.env.local
+.env.*.local
+.env.test
+
+# Bun / deno lock conservés ? oui (bun.lock committé), deno.lock aussi
+# Ne rien changer ici
+
+# Backups
+*.bak
+package.json.bak
+
+# Editor
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Next.js
+next-env.d.ts
+.vercel
+
+# Playwright
+playwright-report/
+test-results/
+tests/e2e/.auth/
+
+# Debug scripts (temporaires, non versionnés)
+scripts-debug/
