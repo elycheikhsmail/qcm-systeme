@@ -1,7 +1,9 @@
-// GET /api/classes/:id — détails d'une classe (enseignant ou élève membre)
+// GET   /api/classes/:id — détails d'une classe (enseignant ou élève membre)
+// PATCH /api/classes/:id — modifie une classe (is_active uniquement pour l'instant)
+//                          autorisé : admin_ped, admin_tech, ou enseignant gérant la classe
 
 import { sql } from "@/lib/db";
-import { json, error } from "@/lib/api";
+import { json, error, parseJson } from "@/lib/api";
 import { requireAuth, canManageClasse, isNextResponse } from "@/lib/auth-guard";
 
 export async function GET(
@@ -32,7 +34,7 @@ export async function GET(
 
   const [classe] = await sql`
     SELECT
-      c.id, c.nom, c.niveau, c.filiere, c.annee_scolaire, c.created_at,
+      c.id, c.nom, c.niveau, c.filiere, c.annee_scolaire, c.is_active, c.created_at,
       e.nom AS etablissement_nom
     FROM classes c
     LEFT JOIN etablissements e ON e.id = c.etablissement_id
@@ -60,4 +62,44 @@ export async function GET(
   `;
 
   return json({ ...classe, eleves, enseignants });
+}
+
+type PatchBody = {
+  is_active?: boolean;
+};
+
+export async function PATCH(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const guard = await requireAuth();
+  if (isNextResponse(guard)) return guard;
+  const { user } = guard;
+
+  const { id } = await params;
+  const classeId = parseInt(id, 10);
+  if (isNaN(classeId)) return error("Identifiant invalide");
+
+  const body = await parseJson<PatchBody>(req);
+  if (!body || typeof body.is_active !== "boolean") {
+    return error("Champ is_active (boolean) requis");
+  }
+
+  // Autorisation : admin_ped/admin_tech, ou enseignant gérant la classe
+  const isAdmin = ["admin_ped", "admin_tech"].includes(user.role);
+  if (!isAdmin) {
+    if (user.role !== "enseignant") return error("Accès refusé", 403);
+    const ok = await canManageClasse(user.id, classeId);
+    if (!ok) return error("Classe introuvable ou accès refusé", 404);
+  }
+
+  const [updated] = await sql`
+    UPDATE classes
+    SET is_active = ${body.is_active}
+    WHERE id = ${classeId}
+    RETURNING id, nom, niveau, filiere, annee_scolaire, is_active
+  `;
+  if (!updated) return error("Classe introuvable", 404);
+
+  return json(updated);
 }

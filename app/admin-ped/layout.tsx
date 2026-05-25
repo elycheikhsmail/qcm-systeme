@@ -16,6 +16,7 @@ export default async function AdminPedLayout({ children }: { children: React.Rea
         <Link href="/admin-ped/matieres" className="text-sm text-gray-600 hover:text-gray-900">Matières</Link>
         <Link href="/admin-ped/niveaux" className="text-sm text-gray-600 hover:text-gray-900">Niveaux</Link>
         <Link href="/admin-ped/chapitres" className="text-sm text-gray-600 hover:text-gray-900">Chapitres</Link>
+        <Link href="/admin-ped/classes" className="text-sm text-gray-600 hover:text-gray-900">Classes</Link>
         <Link href="/admin-ped/magic-links" className="text-sm text-gray-600 hover:text-gray-900">Magic links</Link>
         <div className="ml-auto flex items-center gap-4">
           <span className="text-sm font-medium text-gray-700">

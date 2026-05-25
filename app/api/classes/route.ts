@@ -1,4 +1,6 @@
-// GET  /api/classes — mes classes (enseignant : ses classes ; élève : ses classes actives)
+// GET  /api/classes — mes classes
+//   - enseignant : ses classes (par défaut actives uniquement, ?include_inactive=1 pour tout voir)
+//   - élève : ses classes actives uniquement
 // POST /api/classes — crée une classe (enseignant uniquement)
 
 import { sql } from "@/lib/db";
@@ -13,16 +15,21 @@ type CreateBody = {
   etablissement_id?: number;
 };
 
-export async function GET() {
+export async function GET(req: Request) {
   const guard = await requireAuth();
   if (isNextResponse(guard)) return guard;
   const { user } = guard;
 
+  const url = new URL(req.url);
+  const includeInactive = url.searchParams.get("include_inactive") === "1";
+
   if (["enseignant", "admin_tech", "admin_ped"].includes(user.role)) {
-    // Enseignant : toutes les classes où il est dans classe_enseignants
+    // Enseignant : toutes les classes où il est dans classe_enseignants.
+    // Par défaut on filtre les classes inactives ; ?include_inactive=1 pour
+    // la page d'admin / gestion des classes.
     const rows = await sql`
       SELECT
-        c.id, c.nom, c.niveau, c.filiere, c.annee_scolaire,
+        c.id, c.nom, c.niveau, c.filiere, c.annee_scolaire, c.is_active,
         c.created_at,
         e.nom AS etablissement_nom,
         COUNT(ce.eleve_id) FILTER (WHERE ce.status = 'active')::int  AS nb_eleves,
@@ -31,13 +38,14 @@ export async function GET() {
       JOIN classe_enseignants ens ON ens.classe_id = c.id AND ens.enseignant_id = ${user.id}
       LEFT JOIN etablissements e ON e.id = c.etablissement_id
       LEFT JOIN classe_eleves ce ON ce.classe_id = c.id
+      WHERE ${includeInactive} OR c.is_active = TRUE
       GROUP BY c.id, e.nom
-      ORDER BY c.created_at DESC
+      ORDER BY c.is_active DESC, c.created_at DESC
     `;
     return json(rows);
   }
 
-  // Élève : classes où il est actif ou en attente
+  // Élève : classes actives où il est actif ou en attente
   const rows = await sql`
     SELECT
       c.id, c.nom, c.niveau, c.filiere, c.annee_scolaire,
@@ -47,7 +55,7 @@ export async function GET() {
     FROM classe_eleves ce
     JOIN classes c ON c.id = ce.classe_id
     LEFT JOIN etablissements e ON e.id = c.etablissement_id
-    WHERE ce.eleve_id = ${user.id}
+    WHERE ce.eleve_id = ${user.id} AND c.is_active = TRUE
     ORDER BY ce.joined_at DESC
   `;
   return json(rows);

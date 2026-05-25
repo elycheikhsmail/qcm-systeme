@@ -113,7 +113,8 @@
   - `GET|POST /api/admin-ped/subjects` | `PATCH|DELETE /api/admin-ped/subjects/:id`
   - `GET|POST /api/admin-ped/levels` | `PATCH|DELETE /api/admin-ped/levels/:id`
   - `GET|POST /api/admin-ped/chapters` | `PATCH|DELETE /api/admin-ped/chapters/:id`
-- Pages : `/admin-ped` | `/admin-ped/questions` | `/admin-ped/questions/[id]` | `/admin-ped/matieres` | `/admin-ped/niveaux` | `/admin-ped/chapitres`
+  - `GET /api/admin-ped/classes` — liste toutes les classes (toggle is_active via `PATCH /api/classes/:id`)
+- Pages : `/admin-ped` | `/admin-ped/questions` | `/admin-ped/questions/[id]` | `/admin-ped/matieres` | `/admin-ped/niveaux` | `/admin-ped/chapitres` | `/admin-ped/classes`
 - Layout : `app/admin-ped/layout.tsx` — vérif rôle serveur + nav
 
 ## Classes enseignant (Sprint 8)
@@ -134,3 +135,13 @@
 - RBAC : `canManageClasse(userId, classeId)` vérifie `classe_enseignants` — utilisé dans toutes les routes enseignant
 - Bouton "+ Créer un test" sur chaque carte classe (`/enseignant/classes`) → modal `components/enseignant/CreateTestModal.tsx` (matière Mathématiques + niveau de la classe pré-sélectionnés) → `POST /api/tests` puis `POST /api/tests/:id/assignments` (target_type=classe) → redirect `/enseignant/tests/:id`
 - Sélection multi-cases **Types de questions** dans le modal (`qcm`, `true_false`, `fill_blank`) → envoyée à `POST /api/tests` via `question_types: string[]`. Si aucun type n'est coché, tous les types sont autorisés. L'API filtre le tirage random via `q.type = ANY(question_types::text[])`.
+
+## Activation des classes (Sprint 13)
+
+- Colonne `classes.is_active BOOLEAN NOT NULL DEFAULT TRUE` (migration `005_classes_is_active.sql`)
+- Route `PATCH /api/classes/:id { is_active }` — admin_ped/admin_tech, ou enseignant gérant la classe
+- `GET /api/classes` : filtre par défaut les classes inactives. `?include_inactive=1` pour la page de gestion enseignant
+- Élèves : `GET /api/classes` ne renvoie jamais les classes inactives
+- UI admin : `/admin-ped/classes` (liste complète + filtres + toggle)
+- UI enseignant : bouton "Activer/Désactiver" dans le header de `/enseignant/classes/[id]`, badge "Inactive" sur les cartes (`/enseignant/classes` avec checkbox "Inclure inactives"), "+ Créer un test" masqué si inactive
+- Objectif : alléger les listes/formulaires (création de test) sans toucher aux flux existants (join, sessions, magic links restent ouverts)
